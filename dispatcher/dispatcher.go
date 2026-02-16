@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
 	"log"
 	"net/http"
 
@@ -13,10 +15,10 @@ var ctx = context.Background()
 
 func main() {
 	rdb := redis.NewClient(&redis.Options{
-		Addr: "localhost:6379",
+		Addr: "localhost:6380",
 	})
 
-	conn, _ := amqp.Dial("amqp://guest:guest@localhost:5672/")
+	conn, _ := amqp.Dial("amqp://guest:guest@localhost:5673/")
 	ch, _ := conn.Channel()
 	ch.Qos(
 		100, // Prefetch count (max unacked messages)
@@ -24,29 +26,60 @@ func main() {
 		false,
 	)
 
-	msgs, _ := ch.Consume("voice_requests", "", false, false, false, false, nil)
+	ch.QueueDeclare("voice_requests", true, false, false, false, nil)
 
+	msgs, _ := ch.Consume("voice_requests", "", false, false, false, false, nil)
+	ErrorCount := 0
 	for msg := range msgs {
 
-		instance, err := rdb.SPop(ctx, "websocket:free").Result()
-
+		// Check if there are free instances available before calling client-server
+		// This prevents unnecessary calls when capacity is full
+		freeCount, err := rdb.SCard(ctx, "websocket:free").Result()
 		if err != nil {
-
-			// log.Println("No capacity, requeue:", string(msg.Body))
-
-			// reject + requeue
+			ErrorCount++
+		}
+		if err != nil || freeCount == 0 {
+			// log.Printf("Error checking free instances: %v, requeue: %s, freeCount: %d", err, string(msg.Body), freeCount)
 			msg.Nack(false, true)
-
 			continue
 		}
 
-		rdb.HSet(ctx, "websocket:reserved", instance, string(msg.Body))
+		log.Printf("Free instances available: %d, proceeding with dispatch", freeCount)
 
-		http.Post("http://localhost:8080/connect", "application/json", nil)
+		// Prepare JSON payload for client-server
+		requestData := map[string]interface{}{
+			"room":       string(msg.Body), // Use message body as room name
+			"request_id": string(msg.Body),
+			"message":    string(msg.Body),
+		}
 
-		log.Println("Dispatched:", instance, " messageBody: ", string(msg.Body))
+		jsonData, err := json.Marshal(requestData)
+		if err != nil {
+			log.Println("Error marshaling JSON:", err)
+			msg.Nack(false, true)
+			continue
+		}
+
+		// Send POST request to client-server with JSON payload
+		resp, err := http.Post("http://localhost:8080/connect", "application/json", bytes.NewBuffer(jsonData))
+		if err != nil {
+			log.Println("Error calling client-server:", err)
+			msg.Nack(false, true)
+			continue
+		}
+		defer resp.Body.Close()
+
+		if resp.StatusCode != http.StatusOK {
+			log.Printf("Client-server returned status %d", resp.StatusCode)
+			msg.Nack(false, true)
+			continue
+		}
+
+		log.Println("Dispatched request to client-server, messageBody: ", string(msg.Body))
 
 		// ACK only after success
 		msg.Ack(false)
+		log.Printf("ErrorCount: %d", ErrorCount)
 	}
+
 }

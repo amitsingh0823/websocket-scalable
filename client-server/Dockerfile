@@ -4,6 +4,7 @@ WORKDIR /app
 
 RUN pip install flask websockets
 
-COPY client.py .
+COPY client-server/client.py .
+COPY frontend ./frontend
 
 CMD ["python", "client.py"]

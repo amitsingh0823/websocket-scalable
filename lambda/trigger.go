@@ -8,7 +8,7 @@ import (
 )
 
 func main() {
-	conn, _ := amqp.Dial("amqp://guest:guest@localhost:5672/")
+	conn, _ := amqp.Dial("amqp://guest:guest@localhost:5673/")
 	ch, _ := conn.Channel()
 
 	q, _ := ch.QueueDeclare("voice_requests", true, false, false, false, nil)

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebSocket Chat - Join Room</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>WebSocket Chat Room</h1>
+        </header>
+
+        <div class="room-section" id="roomSection">
+            <div class="input-group">
+                <input 
+                    type="text" 
+                    id="roomNameInput" 
+                    placeholder="Enter room name..." 
+                    maxlength="50"
+                >
+                <button id="joinRoomBtn" onclick="joinRoom()">Join Room</button>
+            </div>
+        </div>
+
+        <div class="chat-section" id="chatSection" style="display: none;">
+            <div class="chat-header">
+                <div class="room-info">
+                    <span class="room-name" id="currentRoomName"></span>
+                    <span class="connection-status" id="connectionStatus">Disconnected</span>
+                </div>
+                <button id="disconnectBtn" onclick="disconnect()">Disconnect</button>
+            </div>
+
+            <div class="messages-container" id="messagesContainer">
+                <!-- Messages will be appended here -->
+            </div>
+
+            <div class="message-input-group">
+                <input 
+                    type="text" 
+                    id="messageInput" 
+                    placeholder="Type your message..." 
+                    maxlength="500"
+                    onkeypress="handleKeyPress(event)"
+                >
+                <button id="sendBtn" onclick="sendMessage()">Send</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>
